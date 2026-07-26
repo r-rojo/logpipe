@@ -22,20 +22,33 @@ pub struct Event {
     pub message: String,
 }
 
+/// A bad log file path, a full disk, a permissions error, or a value that
+/// can't serialize should be reported to the caller, not panic the process
+/// this logger happens to be running inside of.
+#[derive(Debug, thiserror::Error)]
+pub enum LogError {
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("failed to serialize event: {0}")]
+    Serialize(#[from] serde_json::Error),
+}
+
 impl Logger {
-    pub fn new(fname: &str) -> Logger {
-        let fp = File::create(fname).expect("error opening log file");
-        Logger {
+    pub fn new(fname: &str) -> Result<Logger, LogError> {
+        let fp = File::create(fname)?;
+        Ok(Logger {
             fp: BufWriter::new(fp),
-        }
+        })
     }
 
-    pub fn log(&mut self, event: Event) -> Result<(), std::io::Error> {
-        let jstr = serde_json::to_string(&event).expect("error serializing event");
-        writeln!(self.fp, "{}", jstr)
+    pub fn log(&mut self, event: Event) -> Result<(), LogError> {
+        let jstr = serde_json::to_string(&event)?;
+        writeln!(self.fp, "{}", jstr)?;
+        Ok(())
     }
 
-    pub fn flush(&mut self) -> Result<(), std::io::Error> {
-        self.fp.flush()
+    pub fn flush(&mut self) -> Result<(), LogError> {
+        self.fp.flush()?;
+        Ok(())
     }
 }
