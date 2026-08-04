@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::BufWriter;
 use std::io::Write; // Required for write_all and writeln!
 use strum_macros::Display;
@@ -35,7 +35,7 @@ pub enum LogError {
 
 impl Logger {
     pub fn new(fname: &str) -> Result<Logger, LogError> {
-        let fp = File::create(fname)?;
+        let fp = OpenOptions::new().create(true).append(true).open(fname)?;
         Ok(Logger {
             fp: BufWriter::new(fp),
         })
