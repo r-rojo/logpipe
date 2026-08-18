@@ -48,3 +48,42 @@ fn threaded() {
 
     h.join().unwrap().expect("log from spawned thread");
 }
+
+/// Telemetry is a record with typed fields, not a level and a message.
+#[test]
+fn log_value_writes_an_arbitrary_record_as_one_ndjson_line() {
+    #[derive(serde::Serialize)]
+    struct Conn<'a> {
+        ts: f64,
+        community_id: &'a str,
+        proto: &'a str,
+        duration: f64,
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("conn.ndjson");
+    let name = path.to_str().expect("utf-8 path");
+
+    let mut logger = Logger::new(name).expect("logger");
+    logger
+        .log_value(&Conn {
+            ts: 1_700_000_000.5,
+            community_id: "1:wCb3OG7yAFWelaUydu0D+125CLM=",
+            proto: "tcp",
+            duration: 0.25,
+        })
+        .expect("write");
+    logger.flush().expect("flush");
+
+    let written = std::fs::read_to_string(&path).expect("read back");
+    let lines: Vec<_> = written.lines().collect();
+    assert_eq!(lines.len(), 1, "one record is one line");
+
+    let parsed: serde_json::Value = serde_json::from_str(lines[0]).expect("valid json");
+    assert_eq!(parsed["proto"], "tcp");
+    assert_eq!(parsed["community_id"], "1:wCb3OG7yAFWelaUydu0D+125CLM=");
+    assert_eq!(
+        parsed["duration"], 0.25,
+        "a typed field stays typed rather than becoming text inside a message"
+    );
+}

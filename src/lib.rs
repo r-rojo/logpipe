@@ -42,7 +42,18 @@ impl Logger {
     }
 
     pub fn log(&mut self, event: Event) -> Result<(), LogError> {
-        let jstr = serde_json::to_string(&event)?;
+        self.log_value(&event)
+    }
+
+    /// Writes any serialisable value as one NDJSON line.
+    ///
+    /// `Event` is a level and a message, which is the right shape for a
+    /// diagnostic and the wrong one for telemetry: a sensor's output is a
+    /// record with dozens of typed fields, and flattening it into a message
+    /// string would throw away the structure a downstream query needs and
+    /// then ask that query to parse it back out.
+    pub fn log_value<T: Serialize>(&mut self, value: &T) -> Result<(), LogError> {
+        let jstr = serde_json::to_string(value)?;
         writeln!(self.fp, "{}", jstr)?;
         Ok(())
     }
